@@ -46,6 +46,7 @@ export function learnerPrompt(profile) {
   const interests = Array.isArray(profile.interests) ? profile.interests : (profile.interests ? [profile.interests] : []);
   if (interests.length) bits.push(`Weave in their interests where it fits naturally: ${interests.join(', ')}.`);
   if (profile.attention === 'short') bits.push('Keep activities short and well-chunked; attention can be brief.');
+  else if (profile.attention === 'long') bits.push('They can sustain focus well — longer, deeper tasks are fine.');
   if (profile.notes) bits.push(`Also keep in mind: ${profile.notes}.`);
   if (!bits.length) return '';
   return `\n\nPERSONALIZE FOR THIS LEARNER (adapt wording, examples and difficulty while staying accurate and on-level): ${bits.join(' ')}`;
@@ -504,10 +505,11 @@ Return ONLY valid JSON (no markdown):
 // A targeted remediation plan for one detected misconception, written for THIS
 // child's learner profile. Grounded in the known common misconception + the
 // research-backed way to reteach it.
-export function aiRemediation({ studentName, age, subject, topicName, label, why, profile = null }) {
+export function aiRemediation({ studentName, age, subject, topicName, label, why, count = 1, profile = null }) {
   const name = studentName || 'the child';
+  const freq = count > 1 ? `a repeated error (seen ${count} times)` : 'an error';
   const prompt =
-`You are an expert tutor. ${name} (age ${age}) is repeatedly making this specific error in ${subject}${topicName ? ` (topic: "${topicName}")` : ''}:
+`You are an expert tutor. ${name} (age ${age}) is making ${freq} in ${subject}${topicName ? ` (topic: "${topicName}")` : ''}:
 Error type: "${label}". Likely cause: ${why || 'unclear from the data'}.
 
 Give the PARENT a short, concrete remediation plan that targets THIS misconception specifically — not generic advice. Draw on how experienced teachers actually fix this common error.

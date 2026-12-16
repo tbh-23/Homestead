@@ -210,10 +210,13 @@ export function renderInsights(params, { navigate }) {
 
 // ---- Watch areas: misconceptions + targeted remediation ----
 function misconceptionsCard(active, navigate) {
-  const list = store.openMisconceptions(active.id);
+  // Recurring patterns (higher count) first, then most-recently seen.
+  const list = store.openMisconceptions(active.id)
+    .slice()
+    .sort((a, b) => ((b.count || 1) - (a.count || 1)) || ((b.lastSeen || 0) - (a.lastSeen || 0)));
   const card = el(`<div class="bg-paper-card border border-[#b0603a]/30 rounded-2xl p-5 mb-5">
     <h2 class="font-600 flex items-center gap-2 mb-1"><i data-lucide="search-check" class="w-4.5 h-4.5 text-[#b0603a]"></i>Watch areas</h2>
-    <p class="text-xs text-ink-soft mb-3">Recurring mistakes Homestead spotted in ${esc(active.name)}'s tests. Get a plan tailored to how they learn, then mark it resolved once it clicks.</p>
+    <p class="text-xs text-ink-soft mb-3">Error patterns Homestead spotted in ${esc(active.name)}'s tests — a <span class="font-600">seen N×</span> badge means it's recurring. Get a plan tailored to how they learn, then mark it resolved once it clicks.</p>
     <div id="mis" class="space-y-2.5"></div>
   </div>`);
   const wrap = card.querySelector('#mis');
@@ -245,7 +248,7 @@ function misRow(active, mc, navigate) {
     try {
       const plan = await aiRemediation({
         studentName: active.name, age: store.studentAge(active), subject: mc.subject,
-        topicName: topic ? topic.name : null, label: mc.label, why: mc.why,
+        topicName: topic ? topic.name : null, label: mc.label, why: mc.why, count: mc.count,
         profile: store.getProfile(active.id),
       });
       store.setMisconceptionPlan(active.id, mc.id, plan);
