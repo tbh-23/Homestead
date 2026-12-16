@@ -592,13 +592,19 @@ function misconceptionsOf(studentId) {
   return state.misconceptions[studentId];
 }
 function catKey(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
-// Record a detected error pattern. Repeats of the same category on the same topic
-// merge into one rising-count pattern, so a recurring mistake reads as a trend.
+// Record a detected error pattern. Repeats of the same category on the same
+// subject + topic merge into one rising-count pattern, so a recurring mistake
+// reads as a trend. Subject is part of the key because section/subject tests log
+// with no topicId — without it, the same category across two subjects would
+// wrongly collapse into one.
 export function addMisconception(studentId, m) {
   const map = misconceptionsOf(studentId);
   const category = catKey(m.category || m.label);
   if (!category) return null;
-  const existing = Object.values(map).find(x => x.status !== 'resolved' && (x.topicId || null) === (m.topicId || null) && x.category === category);
+  const existing = Object.values(map).find(x => x.status !== 'resolved'
+    && (x.topicId || null) === (m.topicId || null)
+    && (x.subject || null) === (m.subject || null)
+    && x.category === category);
   if (existing) {
     existing.count = (existing.count || 1) + 1;
     existing.lastSeen = Date.now();
@@ -612,6 +618,14 @@ export function addMisconception(studentId, m) {
     category, label: m.label || m.category || 'Misconception', why: m.why || '', evidence: m.evidence || '',
     count: 1, status: 'open', plan: null, createdAt: Date.now(), lastSeen: Date.now(),
   };
+  // Keep storage bounded: if the log gets large, drop the oldest resolved items
+  // (history), never open ones the parent may still act on.
+  const ids = Object.keys(map);
+  if (ids.length > 80) {
+    const resolved = ids.map(k => map[k]).filter(x => x.status === 'resolved')
+      .sort((a, b) => (a.resolvedAt || a.lastSeen || 0) - (b.resolvedAt || b.lastSeen || 0));
+    for (let i = 0; i < resolved.length && Object.keys(map).length > 80; i++) delete map[resolved[i].id];
+  }
   persist(); emit();
   return map[id];
 }
