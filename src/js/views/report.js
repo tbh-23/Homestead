@@ -59,13 +59,15 @@ export function openReport(student) {
     ? lineChart([{ color: '#3f7d5e', points: p.growth.points }], { w: 560, h: 150, yMax: Math.max(1, p.growth.count) })
     : '<p class="muted">Not enough mastered topics yet to chart growth.</p>';
 
-  // Attendance by month (bar chart)
+  // Attendance by month (bar chart with aligned month labels)
   const months = Object.keys(p.attendance.byMonth).sort();
   const attSvg = months.length
-    ? barChart(months.map(m => ({ value: p.attendance.byMonth[m], color: '#3d6b93' })), { w: 560, h: 120, yMax: Math.max(1, ...months.map(m => p.attendance.byMonth[m])) })
-    : '';
-  const monthLabels = months.length
-    ? `<div class="xlabels">${months.map(m => `<span>${esc(new Date(m + '-01').toLocaleDateString(undefined, { month: 'short' }))}</span>`).join('')}</div>`
+    ? barChart(months.map(m => ({ value: p.attendance.byMonth[m], color: '#3d6b93' })), {
+        w: 560, h: 130, yMax: Math.max(1, ...months.map(m => p.attendance.byMonth[m])),
+        // Build the date locally (not `new Date('YYYY-MM-01')`, which parses as
+        // UTC and shows the previous month in Western time zones).
+        labels: months.map(m => { const [yy, mm] = m.split('-').map(Number); return new Date(yy, mm - 1, 1).toLocaleDateString(undefined, { month: 'short' }); }),
+      })
     : '';
 
   // Mastered topics grouped by subject, with dates
@@ -95,6 +97,9 @@ export function openReport(student) {
 
   w.document.write(`<!doctype html><html><head><meta charset="utf-8">
   <title>${esc(student.name)} — Learning Report</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     *{box-sizing:border-box}
     body{font-family:'Inter',system-ui,Arial,sans-serif;color:#1c1a17;margin:0;padding:0;line-height:1.5}
@@ -117,7 +122,6 @@ export function openReport(student) {
     .barrow-track{height:8px;background:#f0ece3;border-radius:5px;overflow:hidden}
     .barrow-fill{height:100%;border-radius:5px}
     .muted{color:#8a847a;font-size:13px}
-    .xlabels{display:flex;justify-content:space-between;font-size:10px;color:#8a847a;margin-top:2px}
     .subj-group{margin-bottom:10px;break-inside:avoid}
     .subj-group h3 .count{color:#8a847a;font-weight:400;font-size:12px}
     .mt-list{list-style:none;margin:0;padding:0;columns:2;column-gap:24px}
@@ -168,7 +172,7 @@ export function openReport(student) {
 
     <h2>Attendance &amp; instruction days</h2>
     <p class="sub">${p.attendance.count} day${p.attendance.count === 1 ? '' : 's'} of recorded instruction${p.attendance.first ? `, ${prettyDate(p.attendance.first)} – ${prettyDate(p.attendance.last)}` : ''}.</p>
-    ${attSvg}${monthLabels}
+    ${attSvg}
 
     <h2>Topics mastered${p.mastered.length ? ` (${p.mastered.length})` : ''}</h2>
     ${masteredHtml}
