@@ -44,17 +44,26 @@ export function lineChart(series, { w = 320, h = 130, pad = 10, yMax = null, are
 
 // Vertical bar chart for a small set of labeled values (e.g. test scores over
 // time). items: [{ value, color, label? }]. Values are 0..100 by default.
-export function barChart(items, { w = 320, h = 130, pad = 12, yMax = 100, gap = 6 } = {}) {
+export function barChart(items, { w = 320, h = 130, pad = 12, yMax = 100, gap = 6, maxBarW = 56, labels = null } = {}) {
   const list = items || [];
   if (!list.length) return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}"></svg>`;
+  // Optional labels render centered under each bar (always aligned to the bar).
+  const hasLabels = Array.isArray(labels) && labels.length === list.length;
+  const labelH = hasLabels ? 16 : 0;
+  const baseY = h - pad - labelH;
   const innerW = w - 2 * pad;
-  const bw = Math.max(3, (innerW - gap * (list.length - 1)) / list.length);
-  const Y = v => (h - pad) - (Math.max(0, Math.min(yMax, v)) / yMax) * (h - 2 * pad);
-  let body = `<line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#ece7dd" stroke-width="1"/>`;
+  // Cap bar width so a lone bar doesn't stretch across the whole chart, and
+  // center the group when the bars don't fill the width.
+  const bw = Math.max(3, Math.min(maxBarW, (innerW - gap * (list.length - 1)) / list.length));
+  const groupW = list.length * bw + (list.length - 1) * gap;
+  const offset = Math.max(0, (innerW - groupW) / 2);
+  const Y = v => baseY - (Math.max(0, Math.min(yMax, v)) / yMax) * (baseY - pad);
+  let body = `<line x1="${pad}" y1="${baseY}" x2="${w - pad}" y2="${baseY}" stroke="#ece7dd" stroke-width="1"/>`;
   list.forEach((it, i) => {
-    const x = pad + i * (bw + gap);
+    const x = pad + offset + i * (bw + gap);
     const y = Y(it.value);
-    body += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${(h - pad - y).toFixed(1)}" rx="2" fill="${it.color || '#3f7d5e'}"/>`;
+    body += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${(baseY - y).toFixed(1)}" rx="2" fill="${it.color || '#3f7d5e'}"/>`;
+    if (hasLabels) body += `<text x="${(x + bw / 2).toFixed(1)}" y="${h - 4}" text-anchor="middle" font-size="9" fill="#8a847a" font-family="Inter,system-ui,sans-serif">${esc(labels[i])}</text>`;
   });
   return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" role="img">${body}</svg>`;
 }

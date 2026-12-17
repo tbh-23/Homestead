@@ -1,7 +1,7 @@
 // Data & backup center: export the whole account to a JSON file, restore from
 // one, and open a printable year-end report for any student. All of a family's
 // data lives in one Puter KV record — this makes it portable and recoverable.
-import { el, esc, openModal, toast, refreshIcons, fmtDateTime } from '../ui.js';
+import { el, esc, openModal, toast, refreshIcons } from '../ui.js';
 import * as store from '../store.js';
 import { openReport } from './report.js';
 
