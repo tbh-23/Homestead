@@ -11,6 +11,7 @@ import { aiExplain, aiQuiz } from '../ai.js';
 import { openLesson, openActivityDetail } from './lesson.js';
 import { openPrintables } from './printables.js';
 import { recallSectionCard } from './recall.js';
+import { showProveBlock, tutorCta, defendedBadge } from './lsp.js';
 
 export function renderTopic(params, { navigate }) {
   const d = getData();
@@ -70,6 +71,9 @@ export function renderTopic(params, { navigate }) {
   lessonCta.querySelector('#openprint').onclick = () => openPrintables(t);
   root.appendChild(lessonCta);
 
+  // Learn: Socratic tutor
+  if (active) root.appendChild(tutorCta(t, active, meta.color));
+
   // Two column layout
   const grid = el(`<div class="grid lg:grid-cols-3 gap-5"></div>`);
   const mainCol = el(`<div class="lg:col-span-2 space-y-5"></div>`);
@@ -104,6 +108,13 @@ export function renderTopic(params, { navigate }) {
 
   // --- Section mastery check ---
   sideCol.appendChild(sectionCheckSection(t, active));
+
+  // --- Show & prove (unit project + "Teach me" defense) ---
+  const unit = sectionForTopic(t);
+  if (unit && active) {
+    const defended = store.sectionDefended(active.id, unit.id);
+    sideCol.appendChild(section('presentation', 'Show &amp; prove', showProveBlock(unit, active, { variant: 'card' }), defended ? defendedBadge() : ''));
+  }
 
   // --- Section recordings ---
   sideCol.appendChild(sectionRecordingsSection(t, active));

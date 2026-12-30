@@ -16,7 +16,7 @@ const listeners = new Set();
 const PER_STUDENT_KEYS = [
   'progress', 'records', 'tests', 'plan', 'challenges', 'adaptations',
   'suggestions', 'recall', 'practice', 'activity', 'game',
-  'profiles', 'misconceptions',
+  'profiles', 'misconceptions', 'projects', 'defenses', 'tutor',
 ];
 // All persisted top-level keys (per-student maps + account-wide state).
 const PERSIST_KEYS = [
@@ -42,6 +42,9 @@ let state = {
   game: {},           // studentId -> { xp, badges: {badgeId: ts} }
   profiles: {},       // studentId -> { modality, pace, readingLevel, interests, attention, notes }
   misconceptions: {}, // studentId -> { id -> { topicId, subject, category, label, why, count, status, plan, createdAt, lastSeen } }
+  projects: {},       // studentId -> { id -> { sectionId, subject, domain, age, title, pitch, materials, milestones, rubric, scores, artifacts, reflection, status, createdAt, completedAt } }
+  defenses: {},       // studentId -> { id -> { sectionId, subject, domain, age, projectId, mode, questions, scores, aiScore, transcript, audioPath, passed, createdAt } }
+  tutor: {},          // studentId -> { topicId -> { messages:[{role,content}], understanding, breakthrough, updatedAt } }
 };
 
 export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
@@ -87,6 +90,9 @@ export async function signOut() {
   state.game = {};
   state.profiles = {};
   state.misconceptions = {};
+  state.projects = {};
+  state.defenses = {};
+  state.tutor = {};
   emit();
 }
 
@@ -114,6 +120,9 @@ export async function loadAll() {
       state.game = data.game || {};
       state.profiles = data.profiles || {};
       state.misconceptions = data.misconceptions || {};
+      state.projects = data.projects || {};
+      state.defenses = data.defenses || {};
+      state.tutor = data.tutor || {};
     }
   } catch (e) { console.warn('load failed', e); }
 }
@@ -171,6 +180,9 @@ export function updateStudent(id, patch) {
 }
 export function removeStudent(id) {
   state.students = state.students.filter(s => s.id !== id);
+  // Best-effort cleanup of files that live outside the KV blob.
+  for (const p of Object.values(state.projects[id] || {})) deleteProjectFiles(p);
+  for (const d of Object.values(state.defenses[id] || {})) { if (d.audioPath) puter.fs.delete(d.audioPath).catch(() => {}); }
   // Remove the student from every per-student map so no orphaned data lingers
   // in the saved payload (progress, tests, plan, recall, game, activity, …).
   for (const k of PER_STUDENT_KEYS) { if (state[k]) delete state[k][id]; }
@@ -644,6 +656,154 @@ export function resolveMisconception(studentId, id) {
 export function setMisconceptionPlan(studentId, id, plan) {
   const m = (state.misconceptions[studentId] || {})[id];
   if (m) { m.plan = plan; persist(); emit(); }
+}
+
+// ---- Learn → Show → Prove ----------------------------------------------------
+// Learn: a Socratic tutor session per topic. Show: a project per unit (section).
+// Prove: a "defense of learning" — the child teaches the unit back. A unit is
+// "Defended" once a defense passes. These sit ABOVE topic/section mastery as an
+// optional fluency tier; they never block progression.
+
+function uid(prefix) { return prefix + Math.random().toString(36).slice(2, 9); }
+
+// -- Socratic tutor sessions (bounded so the single KV blob stays small) --
+const TUTOR_MAX_MESSAGES = 30;
+const TUTOR_MAX_SESSIONS = 15;
+function tutorOf(studentId) {
+  if (!state.tutor[studentId]) state.tutor[studentId] = {};
+  return state.tutor[studentId];
+}
+export function tutorSession(studentId, topicId) { return (state.tutor[studentId] || {})[topicId] || null; }
+export function saveTutorSession(studentId, topicId, patch) {
+  const t = tutorOf(studentId);
+  const cur = t[topicId] || { messages: [], understanding: 0, breakthrough: false };
+  const next = { ...cur, ...patch, updatedAt: Date.now() };
+  if (Array.isArray(next.messages) && next.messages.length > TUTOR_MAX_MESSAGES) {
+    next.messages = next.messages.slice(-TUTOR_MAX_MESSAGES);
+  }
+  t[topicId] = next;
+  const ids = Object.keys(t);
+  if (ids.length > TUTOR_MAX_SESSIONS) {
+    ids.sort((a, b) => (t[a].updatedAt || 0) - (t[b].updatedAt || 0));
+    for (let i = 0; i < ids.length - TUTOR_MAX_SESSIONS; i++) if (ids[i] !== topicId) delete t[ids[i]];
+  }
+  markActivity(studentId);
+  persist(); emit();
+  return next;
+}
+export function clearTutorSession(studentId, topicId) {
+  const t = state.tutor[studentId];
+  if (t && t[topicId]) { delete t[topicId]; persist(); emit(); }
+}
+
+// -- Projects (one active project per unit; completed ones are kept as portfolio) --
+function projectsOf(studentId) {
+  if (!state.projects[studentId]) state.projects[studentId] = {};
+  return state.projects[studentId];
+}
+function deleteProjectFiles(p) {
+  for (const a of (p && p.artifacts) || []) { if (a.path) puter.fs.delete(a.path).catch(() => {}); }
+}
+export function projectsFor(studentId, { sectionId = null, status = null } = {}) {
+  return Object.values(state.projects[studentId] || {})
+    .filter(p => (!sectionId || p.sectionId === sectionId) && (!status || p.status === status))
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+export function getProject(studentId, id) { return (state.projects[studentId] || {})[id] || null; }
+// The project to show for a unit: the in-progress one, else the latest completed one.
+export function sectionProject(studentId, sectionId) {
+  const list = projectsFor(studentId, { sectionId });
+  return list.find(p => p.status === 'active') || list[0] || null;
+}
+export function addProject(studentId, proj) {
+  const id = uid('pj_');
+  const full = {
+    id, status: 'active', artifacts: [], scores: {}, reflection: '', createdAt: Date.now(), completedAt: null,
+    ...proj,
+    milestones: (proj.milestones || []).map(m => (typeof m === 'string' ? { text: m, done: false } : { text: m.text, done: !!m.done })),
+  };
+  projectsOf(studentId)[id] = full;
+  markActivity(studentId);
+  persist(); emit();
+  return full;
+}
+export function updateProject(studentId, id, patch) {
+  const p = getProject(studentId, id);
+  if (!p) return null;
+  Object.assign(p, patch);
+  persist(); emit();
+  return p;
+}
+export function toggleMilestone(studentId, id, idx) {
+  const p = getProject(studentId, id);
+  if (!p || !p.milestones[idx]) return;
+  p.milestones[idx].done = !p.milestones[idx].done;
+  markActivity(studentId);
+  persist(); emit();
+}
+export function addArtifact(studentId, id, artifact) {
+  const p = getProject(studentId, id);
+  if (!p) return null;
+  const full = { id: uid('af_'), createdAt: Date.now(), ...artifact };
+  p.artifacts = [full, ...(p.artifacts || [])];
+  markActivity(studentId);
+  persist(); emit();
+  return full;
+}
+export function removeArtifact(studentId, id, artifactId) {
+  const p = getProject(studentId, id);
+  if (!p) return;
+  const a = (p.artifacts || []).find(x => x.id === artifactId);
+  if (a && a.path) puter.fs.delete(a.path).catch(() => {});
+  p.artifacts = (p.artifacts || []).filter(x => x.id !== artifactId);
+  persist(); emit();
+}
+export function completeProject(studentId, id) {
+  const p = getProject(studentId, id);
+  if (!p) return null;
+  p.status = 'complete';
+  p.completedAt = Date.now();
+  markActivity(studentId);
+  persist(); emit();
+  return p;
+}
+export function removeProject(studentId, id) {
+  const map = state.projects[studentId];
+  if (!map || !map[id]) return;
+  deleteProjectFiles(map[id]);
+  delete map[id];
+  persist(); emit();
+}
+
+// -- Defenses of learning ("Teach me") --
+export const DEFENSE_PASS = 3; // every rubric score must reach "Got it" (3 of 4)
+function defensesOf(studentId) {
+  if (!state.defenses[studentId]) state.defenses[studentId] = {};
+  return state.defenses[studentId];
+}
+export function defensesFor(studentId, { sectionId = null } = {}) {
+  return Object.values(state.defenses[studentId] || {})
+    .filter(d => !sectionId || d.sectionId === sectionId)
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+export function lastDefense(studentId, sectionId) { return defensesFor(studentId, { sectionId })[0] || null; }
+export function sectionDefended(studentId, sectionId) {
+  return defensesFor(studentId, { sectionId }).some(d => d.passed);
+}
+export function addDefense(studentId, def) {
+  const id = def.id || uid('df_');
+  const full = { createdAt: Date.now(), ...def, id };
+  defensesOf(studentId)[id] = full;
+  markActivity(studentId);
+  persist(); emit();
+  return full;
+}
+export function removeDefense(studentId, id) {
+  const map = state.defenses[studentId];
+  if (!map || !map[id]) return;
+  if (map[id].audioPath) puter.fs.delete(map[id].audioPath).catch(() => {});
+  delete map[id];
+  persist(); emit();
 }
 
 // ---- Backup: export / import the whole account ----

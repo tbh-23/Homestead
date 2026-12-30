@@ -444,7 +444,7 @@ export async function aiParentChat(messages, context) {
 Context about their setup:
 ${context}
 
-If they mention a struggling topic, suggest a clear plan: how to reteach it simply, one hands-on activity, a way to check understanding, and what usually trips kids up. Point them to Homestead features by name when relevant (a topic's Lesson, Print & go materials, Active recall cards, the timed Challenge, or recording a discussion for AI analysis). If you don't have enough info, ask one short clarifying question.`;
+If they mention a struggling topic, suggest a clear plan: how to reteach it simply, one hands-on activity, a way to check understanding, and what usually trips kids up. Point them to Homestead features by name when relevant (a topic's Lesson, Print & go materials, Active recall cards, the timed Challenge, recording a discussion for AI analysis, the Socratic tutor for working through a topic by questioning, a unit Project to apply what they've mastered, or a "Teach me" defense where the child teaches the unit back). If you don't have enough info, ask one short clarifying question.`;
 
   const convo = [{ role: 'system', content: sys }, ...messages];
   const res = await puter.ai.chat(convo, { model: 'gpt-4o' });
@@ -523,4 +523,174 @@ Return ONLY valid JSON (no markdown):
 }
 Be specific and practical — real numbers, words and objects, never placeholders.` + learnerPrompt(profile);
   return askJson(prompt);
+}
+
+// ---- Learn → Show → Prove ----------------------------------------------------
+
+// Multi-turn chat that must answer in JSON. Falls back to { reply: <raw text> }
+// if the model drifts out of JSON, so a conversation never dead-ends.
+async function chatJson(messages, model = 'gpt-4o') {
+  const res = await puter.ai.chat(messages, { model });
+  const text = typeof res === 'string' ? res : (res?.message?.content || res?.text || String(res));
+  try { return parseJson(text); } catch { return { reply: String(text).trim() }; }
+}
+
+function topicLine(topic) {
+  return `"${topic.name}" (${topic.subject} > ${topic.domain}, ages ${topic.ageRangeStart}-${topic.ageRangeEnd}). Description: ${topic.description || ''}. Mastery evidence: ${(topic.evidence || []).join('; ') || 'core understanding'}.`;
+}
+function unitLine(section) {
+  const names = (section.topics || []).map(t => t.name).slice(0, 14).join('; ');
+  return `the unit "${section.domain}" (${section.subject}, age ${section.age}). Topics in this unit: ${names}.${section.summary ? ' Summary: ' + section.summary : ''}`;
+}
+function misconceptionLine(list) {
+  const items = (list || []).slice(0, 5).map(m => `"${m.label}"${m.why ? ` (${m.why})` : ''}`);
+  return items.length ? `Known misconceptions this child has shown: ${items.join('; ')}.` : '';
+}
+
+// LEARN — one turn of a Socratic tutoring session. The tutor never gives the
+// answer away: it asks one guiding question at a time, nudges with hints, and
+// reports how close the child is to genuine understanding.
+export function aiSocraticTurn({ topic, age, studentName, profile = null, misconceptions = [], messages = [] }) {
+  const name = studentName || 'the child';
+  const sys =
+`You are a warm, patient Socratic tutor talking DIRECTLY with ${name}, a child aged ${age}. Topic: ${topicLine(topic)}
+${misconceptionLine(misconceptions)}
+
+THE SOCRATIC RULES (never break them):
+1. NEVER state the answer or do the thinking for ${name}. Lead them to discover it.
+2. Ask exactly ONE short question per turn. Build from what they already know, using concrete, everyday examples.
+3. If they're wrong, don't say "wrong" — ask a question that lets them notice the problem themselves (a counter-example, "what if…", "can you check that with…").
+4. If they're stuck twice in a row, give a small HINT (a smaller step or a concrete example), still ending with a question.
+5. If they're right, ask them to explain WHY, or give a slightly harder twist, before moving on.
+6. Keep every reply to 1-3 short sentences in simple, age-${age} language. Be encouraging and specific ("You noticed the tens changed — nice!").
+7. If a known misconception above is relevant, design questions that surface and gently challenge it.
+8. When ${name} has clearly explained the core idea in their own words AND handled a twist, celebrate briefly and set "done": true.${learnerPrompt(profile)}
+
+Reply with ONLY valid JSON (no markdown):
+{ "reply": "what you say to ${name}", "understanding": <0-100, your estimate of their real understanding so far>, "misconception": null or { "category": "<2-4 word kebab-case error type>", "label": "<short Title Case name>", "why": "<one sentence root cause>" }, "done": <true|false> }
+Only report a misconception when the child's latest answer clearly shows one.`;
+  const convo = [{ role: 'system', content: sys + US_SPELLING }];
+  if (!messages.length) convo.push({ role: 'user', content: `(Session start. Greet ${name} by name in one short sentence and ask your first question to find out what they already know.)` });
+  else convo.push(...messages.map(m => ({ role: m.role, content: m.content })));
+  return chatJson(convo).then(r => ({
+    reply: String(r.reply || '').trim() || 'Hmm, tell me more about what you think.',
+    understanding: Math.max(0, Math.min(100, Number(r.understanding) || 0)),
+    misconception: r.misconception && (r.misconception.category || r.misconception.label) ? r.misconception : null,
+    done: !!r.done,
+  }));
+}
+
+// SHOW — three project ideas for a unit (or one built around the family's own
+// idea). Each comes with a rubric that maps back to the unit's actual topics.
+export function aiProjectIdeas({ section, age, studentName, profile = null, customIdea = '' }) {
+  const name = studentName || 'the child';
+  const ask = customIdea
+    ? `The family already has an idea: "${customIdea.slice(0, 400)}". Shape it into ONE well-scoped project (return an "ideas" array with one item).`
+    : 'Propose THREE different projects: one hands-on build, one real-world/everyday-life project, and one creative or presenting project.';
+  const prompt =
+`You are an expert in project-based learning for homeschoolers. ${name} (age ${age}) has mastered ${unitLine(section)}
+Design a project that lets ${name} SHOW that understanding by making or doing something real — not a worksheet. ${ask}
+
+Each project must:
+- Genuinely require the unit's skills (not just mention them). Be finishable in about 1-5 sessions with everyday household materials.
+- Be scoped for age ${age}: a child could lead it with light parent help.
+- End with something to SHOW (a thing made, a demonstration, a mini-presentation) — this becomes portfolio evidence.
+
+Return ONLY valid JSON (no markdown):
+{ "ideas": [ {
+  "title": "catchy, kid-friendly title",
+  "pitch": "2 sentences a child would get excited by",
+  "duration": "e.g. 2-3 sessions",
+  "materials": ["everyday item", "..."],
+  "milestones": ["4-6 concrete steps, in order"],
+  "rubric": [ { "criterion": "what is being shown, in plain words", "topics": ["exact topic names from the unit this evidences"], "lookFor": "what 'got it' looks like" } ],
+  "showcase": "how ${name} presents the finished project"
+} ] }
+Rubric: 3-5 criteria that together cover the unit's key topics.` + learnerPrompt(profile);
+  return askJson(prompt).then(r => (r && Array.isArray(r.ideas) ? r.ideas : []).filter(i => i && i.title));
+}
+
+// PROVE — the parent's question card for a "Teach me" defense: an opener plus
+// probing questions (naive, why, what-if transfer, misconception probe).
+export function aiDefenseQuestions({ section, age, studentName, project = null, misconceptions = [], profile = null }) {
+  const name = studentName || 'your child';
+  const prompt =
+`You are coaching a homeschool PARENT through a "defense of learning": ${name} (age ${age}) will TEACH the parent ${unitLine(section)}
+${project ? `${name} completed a project for this unit: "${project.title}" — ${project.pitch || ''}` : ''}
+${misconceptionLine(misconceptions)}
+
+Write the parent's question card. The parent plays a curious student who doesn't know the topic yet.
+Return ONLY valid JSON (no markdown):
+{
+  "opener": "one sentence the parent says to start, e.g. inviting ${name} to teach them${project ? ' using the project' : ''}",
+  "questions": [
+    { "kind": "naive", "q": "an honest beginner question ('I don't get why…')", "lookFor": "what a fluent answer includes" },
+    { "kind": "why", "q": "asks for the reason behind a step or rule", "lookFor": "..." },
+    { "kind": "whatif", "q": "a transfer question applying the idea to a NEW situation", "lookFor": "..." },
+    { "kind": "misconception", "q": "a question that would trip up someone with a common (or the known) misconception", "lookFor": "..." },
+    { "kind": "connect", "q": "how this connects to something else they know or everyday life", "lookFor": "..." }
+  ],
+  "tip": "one sentence of advice for the parent on running this well (e.g. play dumb, wait, ask 'how do you know?')"
+}
+Use concrete numbers, words and examples specific to this unit, pitched for age ${age}.` + learnerPrompt(profile);
+  return askJson(prompt).then(r => ({
+    opener: String(r.opener || '').trim(),
+    tip: String(r.tip || '').trim(),
+    questions: (Array.isArray(r.questions) ? r.questions : []).filter(q => q && q.q).slice(0, 6),
+  }));
+}
+
+// PROVE (solo) — one turn of an AI "confused classmate" the child must teach.
+export function aiClassmateTurn({ section, age, studentName, project = null, messages = [], turnsLeft = 4 }) {
+  const name = studentName || 'the teacher';
+  const sys =
+`You are "Sam", a friendly, slightly confused classmate a bit younger than ${name} (age ${age}). ${name} is TEACHING you ${unitLine(section)}
+${project ? `They made a project about it: "${project.title}".` : ''}
+Act like a real learner: you know almost nothing about this unit. Ask honest beginner questions, sometimes repeat a common mistake to see if ${name} can correct you, and ask "why?" or "what if…?" to test whether they really understand. Never teach or correct ${name} yourself.
+Keep each reply to 1-2 short sentences in simple language. ${turnsLeft <= 1 ? 'This is your LAST turn: thank them warmly, say one thing you learned, and set "done": true.' : `You have about ${turnsLeft} questions left.`}
+Reply with ONLY valid JSON (no markdown): { "reply": "what Sam says", "done": <true|false> }`;
+  const convo = [{ role: 'system', content: sys + US_SPELLING }];
+  if (!messages.length) convo.push({ role: 'user', content: `(Start. Say hi to ${name} and ask them to teach you about the unit${project ? ' and their project' : ''}.)` });
+  else convo.push(...messages.map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.content })));
+  return chatJson(convo).then(r => ({ reply: String(r.reply || '').trim() || 'Can you explain that a different way?', done: !!r.done || turnsLeft <= 1 }));
+}
+
+// PROVE — score a defense transcript on the four-part fluency rubric. This is a
+// second opinion next to the parent's live scores (or the only score in solo mode).
+export function aiDefenseScore({ section, age, studentName, project = null, transcript = '', questions = [], mode = 'parent' }) {
+  const name = studentName || 'the child';
+  const prompt =
+`You are an experienced teacher scoring a child's "defense of learning". ${name} (age ${age}) tried to TEACH ${mode === 'classmate' ? 'an AI classmate' : 'their parent'} ${unitLine(section)}
+${project ? `Their project: "${project.title}".` : ''}
+${questions.length ? `Questions they were asked: ${questions.map(q => q.q).join(' | ')}` : ''}
+
+Transcript:
+"""
+${String(transcript).trim().slice(0, 6000) || '(empty)'}
+"""
+
+Score ${name} 1-4 on each criterion (1 = Not yet, 2 = Getting there, 3 = Got it, 4 = Could teach it), judging fairly for age ${age} and ONLY on what the transcript shows (a speech-to-text transcript may be messy — be charitable about wording, strict about ideas):
+- accuracy: says the ideas correctly, no misconceptions
+- clarity: explains so a beginner could follow (examples, steps, own words)
+- transfer: applies the idea to a new situation / "what if"
+- questions: handles follow-up questions with reasons, not guesses
+
+Return ONLY valid JSON (no markdown):
+{ "scores": { "accuracy": n, "clarity": n, "transfer": n, "questions": n },
+  "summary": "2 sentences for the parent",
+  "strengths": ["specific thing they did well", "..."],
+  "gaps": [ { "category": "<2-4 word kebab-case error type>", "label": "<short Title Case name>", "why": "<one sentence>" } ],
+  "nextStep": "one concrete thing to work on next" }
+If the transcript is too short to judge a criterion, score it 1 and say so in the summary. "gaps" lists real misconceptions or missing understanding only (may be empty).`;
+  return askJson(prompt, TEST_MODEL).then(r => {
+    const s = r.scores || {};
+    const clamp = v => Math.max(1, Math.min(4, Math.round(Number(v) || 1)));
+    return {
+      scores: { accuracy: clamp(s.accuracy), clarity: clamp(s.clarity), transfer: clamp(s.transfer), questions: clamp(s.questions) },
+      summary: String(r.summary || '').trim(),
+      strengths: (Array.isArray(r.strengths) ? r.strengths : []).map(String).slice(0, 4),
+      gaps: (Array.isArray(r.gaps) ? r.gaps : []).filter(g => g && (g.category || g.label)).slice(0, 4),
+      nextStep: String(r.nextStep || '').trim(),
+    };
+  });
 }

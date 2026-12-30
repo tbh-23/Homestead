@@ -7,6 +7,31 @@ versioning.
 ## [Unreleased]
 
 ### Added
+- **Learn → Show → Prove**, an optional fluency tier above mastery:
+  - **Socratic tutor** (Learn): a per-topic, child-facing chat that never gives
+    the answer. It asks guiding questions, hints when stuck and tracks an
+    understanding meter. It uses the learner profile and open misconceptions,
+    supports tap-to-talk and read-aloud, and resumes where the child left off.
+    A breakthrough moves the topic to *Practicing*, and errors it spots are
+    logged as misconceptions.
+  - **Unit projects** (Show): AI project ideas built from a unit's topics and the
+    child's interests, or shaped from the family's own idea. Each has
+    milestones, materials, photo/file/note evidence (photos downscaled, stored
+    privately in Puter FS), a rubric mapped to topics, and a reflection.
+  - **"Teach me" defenses** (Prove): the child teaches the unit back. The parent
+    gets an AI question card (beginner / why / what-if / misconception trap /
+    connect) and taps live scores on accuracy, clarity, transfer and handling
+    questions while the session is recorded and transcribed. The AI scores the
+    transcript as a second opinion, and gaps become misconceptions. All areas
+    at "Got it" = unit **Defended**. A solo **Teach Sam** mode has the child
+    teach an AI classmate.
+  - "Show & prove" on every timeline section and topic page, a **Defended**
+    badge, a **Tutor** link on topic cards, new XP and badges (Deep Thinker,
+    Maker, Teach the Class, Master Teacher), and a welcome-tour step.
+  - Year-end report: **Projects** and **Defenses of learning** sections, plus
+    "Projects completed" and "Units defended" tiles.
+  - Projects, defenses and tutor sessions are included in backup/restore and
+    cleaned up (including stored files) when a student is removed.
 - **Learner profiles** — an optional, 60-second picture of how each child learns
   best (preferred modality, pace, reading level, interests, notes). It
   personalizes AI-generated explanations, lessons, printables, tests, challenges

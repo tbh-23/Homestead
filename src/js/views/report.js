@@ -20,6 +20,8 @@ function prettyDate(k) {
   return fmtDate(k);
 }
 
+const LEVEL_LABEL = { 1: 'Not yet', 2: 'Getting there', 3: 'Got it', 4: 'Could teach it' };
+
 const RECORD_LABEL = {
   observation: 'Observation', question: 'Question', discussion: 'Discussion',
   assessment: 'Assessment', recording: 'Recording',
@@ -45,6 +47,8 @@ export function openReport(student) {
     { label: 'Tests passed', value: p.passedTests.length },
     { label: 'Current level', value: p.game.level },
     { label: 'Current streak (days)', value: p.attendance.streak },
+    { label: 'Projects completed', value: p.projects.length },
+    { label: 'Units defended', value: p.defenses.length },
   ].map(t => `<div class="tile"><div class="tile-v">${esc(String(t.value))}</div><div class="tile-l">${esc(t.label)}</div></div>`).join('');
 
   // Mastery by subject
@@ -89,6 +93,32 @@ export function openReport(student) {
       }</tbody></table>`
     : '<p class="muted">No mastery tests passed yet.</p>';
 
+  // Projects (project-based learning evidence)
+  const projectsHtml = p.projects.length
+    ? p.projects.map(pj => {
+        const color = (SUBJECTS[pj.subject] || {}).color || '#3f7d5e';
+        const scored = (pj.rubric || []).map((r, i) => ({ r, n: (pj.scores || {})[i] })).filter(x => x.n);
+        const photos = (pj.artifacts || []).filter(a => a.kind === 'photo').length;
+        const files = (pj.artifacts || []).filter(a => a.kind === 'file').length;
+        const notesN = (pj.artifacts || []).filter(a => a.kind === 'note').length;
+        const ev = [photos && `${photos} photo${photos > 1 ? 's' : ''}`, files && `${files} file${files > 1 ? 's' : ''}`, notesN && `${notesN} note${notesN > 1 ? 's' : ''}`].filter(Boolean).join(', ');
+        return `<div class="proj"><div class="rec-head"><span class="rec-type" style="color:${color}">${esc(pj.subject)} · ${esc(pj.domain)}</span><span class="rec-date">Completed ${prettyDate(pj.completedAt)}</span></div>
+          <div class="rec-title">${esc(pj.title)}</div>
+          ${pj.pitch ? `<div class="rec-note">${esc(pj.pitch)}</div>` : ''}
+          ${scored.length ? `<div class="rubric">${scored.map(x => `<span><b>${esc(x.r.criterion)}:</b> ${LEVEL_LABEL[x.n] || x.n}</span>`).join('')}</div>` : ''}
+          ${pj.reflection ? `<div class="rec-note"><i>Reflection:</i> “${esc(pj.reflection)}”</div>` : ''}
+          ${ev ? `<div class="muted" style="font-size:11px;margin-top:3px">Evidence on file: ${ev}</div>` : ''}
+        </div>`;
+      }).join('')
+    : '<p class="muted">No projects completed yet.</p>';
+
+  // Defenses of learning (child taught the unit back)
+  const defensesHtml = p.defenses.length
+    ? `<table class="tbl"><thead><tr><th>Unit</th><th>Subject</th><th>Format</th><th>Accuracy · Clarity · Transfer · Questions</th><th>Date</th></tr></thead><tbody>${
+        p.defenses.map(d => `<tr><td>${esc(d.domain || '')} (age ${esc(String(d.age ?? ''))})${d.projectTitle ? `<div class="muted" style="font-size:11px">Project: ${esc(d.projectTitle)}</div>` : ''}</td><td>${esc(d.subject || '')}</td><td>${d.mode === 'classmate' ? 'Taught an AI classmate' : 'Taught parent (oral defense)'}</td><td>${['accuracy', 'clarity', 'transfer', 'questions'].map(k => `${(d.scores || {})[k] || '–'}/4`).join(' · ')}</td><td>${prettyDate(d.createdAt)}</td></tr>`).join('')
+      }</tbody></table>`
+    : '<p class="muted">No units defended yet.</p>';
+
   // Records / observations sample (most recent 20)
   const recs = p.records.slice(0, 20);
   const recordsHtml = recs.length
@@ -112,7 +142,9 @@ export function openReport(student) {
     .brand{display:flex;align-items:center;gap:8px;font-family:'Fraunces',Georgia,serif;font-weight:600;color:#3f7d5e}
     .brand .mark{width:22px;height:22px;border-radius:6px;background:#3f7d5e;display:inline-block}
     .meta-line{font-size:12px;color:#8a847a;margin-top:6px}
-    .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}
+    .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}
+    .proj{border:1px solid #ece7dd;border-radius:8px;padding:9px 11px;margin-bottom:8px;break-inside:avoid}
+    .rubric{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11px;color:#4a4640;margin-top:4px}
     .tile{border:1px solid #ece7dd;border-radius:10px;padding:12px;text-align:center}
     .tile-v{font-family:'Fraunces',Georgia,serif;font-size:24px;font-weight:700;color:#2f6049}
     .tile-l{font-size:11px;color:#8a847a;text-transform:uppercase;letter-spacing:.4px;margin-top:2px}
@@ -179,6 +211,14 @@ export function openReport(student) {
 
     <h2>Assessments passed</h2>
     ${testsHtml}
+
+    <h2>Projects${p.projects.length ? ` (${p.projects.length})` : ''}</h2>
+    <p class="sub" style="margin-bottom:8px">Project-based learning: the student applied a mastered unit by making or doing something real, scored against a rubric tied to the unit's topics.</p>
+    ${projectsHtml}
+
+    <h2>Defenses of learning${p.defenses.length ? ` (${p.defenses.length})` : ''}</h2>
+    <p class="sub" style="margin-bottom:8px">The student taught each unit back and answered probing questions; scored 1–4 on accuracy, clarity, transfer and handling questions. A unit is defended when every area reaches 3 (“Got it”).</p>
+    ${defensesHtml}
 
     <h2>Records &amp; observations</h2>
     ${recordsHtml}

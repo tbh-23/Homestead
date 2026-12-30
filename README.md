@@ -31,6 +31,11 @@ teaching one or more children.
 - **Misconception detection & remediation** — after a digital test, Homestead
   works out *why* each wrong answer was wrong, surfaces recurring error patterns,
   and offers a one-tap, profile-personalized plan to fix each one.
+- **Learn → Show → Prove** — a fluency tier above mastery: a **Socratic tutor**
+  that asks questions instead of giving answers, **unit projects** with photo
+  evidence and a topic-mapped rubric, and **"Teach me" defenses** where the child
+  teaches a unit back while the parent asks from an AI question card. Pass and the
+  unit is **Defended**.
 - **Adaptive daily calendar** — a day-by-day plan you can reschedule, mark done,
   and add extra practice to.
 - **Records & voice analysis** — log observations and record lesson conversations
@@ -48,7 +53,8 @@ teaching one or more children.
   growth and test-score history, drawn as lightweight inline SVG (no libraries).
 - **Year-end reports** — a printable, PDF-ready learning portfolio per child
   (mastery, attendance/instruction days, topics mastered, assessments passed,
-  records) for your own records or state homeschool reporting.
+  completed projects, defended units, records) for your own records or state
+  homeschool reporting.
 - **Family view** — for parents teaching several children: everyone's plan for
   today at a glance, plus a friendly sibling leaderboard.
 - **Backup & restore** — export the whole account to a JSON file and restore it
@@ -123,6 +129,62 @@ the fix.**
 
 It runs quietly in the background and keeps a family's data private — detection
 and remediation use research-grounded prompting, with no cross-family data.
+
+## Learn → Show → Prove
+
+Passing a test shows a child can *answer* questions about something. Homestead's
+optional fluency tier goes further: they can work it out, build with it, and
+teach it.
+
+1. **Learn: the Socratic tutor.** From any topic (or the **Tutor** link on the
+   timeline), the child chats with a tutor that never hands over the answer. It
+   asks one guiding question at a time, gives a hint when they're stuck twice, and
+   pushes back with a counter-example when they're wrong. It knows their learner
+   profile and open misconceptions, so it goes straight at their weak spots. Kids
+   can type or tap the mic to talk, and early readers can have replies read
+   aloud. When the child explains the idea in their own words and handles a
+   twist, that's a **breakthrough**: the topic moves to *Practicing*. The topic
+   test still certifies mastery. Errors the tutor spots join Insights → Watch
+   areas.
+2. **Show: unit projects.** On each unit (a timeline section), **Start a
+   project** suggests three ideas built from the unit's topics and the child's
+   interests (a hands-on build, a real-world project, a creative one), or shapes
+   the family's own idea. Each project has milestones, a materials list, and a
+   **rubric that maps back to specific topics**. Snap photos and attach files or
+   notes as evidence (photos are downscaled before upload and stored privately in
+   the parent's Puter account), score the rubric, add the child's reflection, and
+   mark it complete.
+3. **Prove: "Teach me" defenses.** The child teaches the whole unit back. The
+   parent gets an AI **question card**: an opener, then a beginner question, a
+   "why?", a "what if…" transfer question, and a trap that probes their known
+   misconceptions. The session is recorded and transcribed while the parent taps
+   live scores on four areas: **accuracy, clarity, transfer and handling
+   questions** (Not yet / Getting there / Got it / Could teach it). Afterward the
+   AI scores the transcript as a **second opinion**; the parent's call is final.
+   Every area at "Got it" or above and the unit is **Defended**. Gaps it spots
+   become misconceptions, closing the loop back to the tutor. No grown-up free?
+   In **Teach Sam** mode the child teaches a confused AI classmate instead, and
+   the AI scores it.
+
+It's an optional tier above mastery and never blocks progress. Completed
+projects and defended units appear on the timeline, earn XP and badges (Deep
+Thinker, Maker, Teach the Class, Master Teacher), and get their own sections in
+the year-end portfolio report. The report prefers a parent-led oral defense over
+an AI-classmate one when both exist.
+
+**Why it works.** Explaining material to someone else, especially answering
+their questions, tends to deepen understanding more than restudying it (the
+"protégé effect"; see Fiorella & Mayer (2013), *The relative benefits of
+learning by teaching and teaching expectancy*, Contemporary Educational
+Psychology). Meta-analyses of project-based learning also find positive effects
+on achievement compared with traditional instruction (e.g. Chen & Yang (2019),
+*Revisiting the effects of project-based learning on students' academic
+achievement: A meta-analysis*, Educational Research Review). *Caveat:* the
+biggest gains in learning-by-teaching come from actually explaining and fielding
+questions, not just preparing to teach. Project-based learning results also
+depend heavily on how well the project is scaffolded. That's why Homestead ties
+each project's rubric to specific topics and builds probing questions into every
+defense.
 
 ## Commune — shared teaching
 
