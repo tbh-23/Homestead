@@ -6,6 +6,8 @@ import { openLesson } from './lesson.js';
 import { openMasteryTest } from './masterytest.js';
 import { openRecorder } from '../recorder.js';
 import { studentStats } from '../mastery.js';
+import { showProveBlock, defendedBadge } from './lsp.js';
+import { openTutor } from './tutor.js';
 
 let filterSubject = 'Mathematics';
 
@@ -42,7 +44,7 @@ export function renderTimeline(params, { navigate }) {
   // How it works
   root.appendChild(el(`<div class="rounded-xl bg-brand-light/40 border border-brand/20 p-3.5 mb-5 flex items-start gap-2.5">
     <i data-lucide="route" class="w-4 h-4 text-brand-dark shrink-0 mt-0.5"></i>
-    <p class="text-xs text-ink-soft leading-relaxed"><span class="font-600 text-ink">The mastery ladder:</span> pass a <strong>topic</strong> test to master each topic → master every topic in a <strong>section</strong> to unlock its section check → pass every section to unlock the final <strong>subject</strong> test. Each step needs 90%+.</p>
+    <p class="text-xs text-ink-soft leading-relaxed"><span class="font-600 text-ink">The mastery ladder:</span> pass a <strong>topic</strong> test to master each topic → master every topic in a <strong>section</strong> to unlock its section check → pass every section to unlock the final <strong>subject</strong> test. Each step needs 90%+.<br/><span class="font-600 text-ink">Beyond mastery — Learn → Show → Prove:</span> think it through with the <strong>Socratic tutor</strong>, <strong>show</strong> a unit with a project, then <strong>prove</strong> fluency by teaching it back (“Teach me”) to earn <strong>Defended</strong>.</p>
   </div>`));
 
   // Legend
@@ -140,6 +142,7 @@ function sectionBlock(sec, active, navigate, meta, gated) {
         <p class="font-600">${sec.domain}</p>
         <span class="text-[11px] font-medium px-1.5 py-0.5 rounded-full bg-paper border border-paper-line text-ink-faint">Age ${sec.age}</span>
         ${passed ? `<span class="text-[11px] font-medium px-1.5 py-0.5 rounded-full text-white" style="background:${meta.color}">Section passed</span>` : ''}
+        ${active && store.sectionDefended(active.id, sec.id) ? defendedBadge() : ''}
       </div>
       <p class="text-xs text-ink-soft mt-1 leading-relaxed clamp-2">${sec.summary || sec.topics.length + ' topics to learn and master.'}</p>
       <div class="flex items-center gap-2 mt-2">
@@ -187,6 +190,7 @@ function sectionBlock(sec, active, navigate, meta, gated) {
   if (canTake) testRow.querySelector('.test').onclick = () => openMasteryTest(sec.subject, sec);
   testRow.querySelector('.rec').onclick = () => { if (!active) { return; } openRecorder(active.id, null, sec); };
   bodyBox.appendChild(testRow);
+  if (active) bodyBox.appendChild(showProveBlock(sec, active));
   wrap.appendChild(bodyBox);
 
   // toggle expand
@@ -231,6 +235,7 @@ function topicCard(t, student, navigate, meta) {
     </button>
     <div class="flex items-center gap-2 mt-2.5 pt-2.5 border-t border-paper-line">
       <button class="lesson flex items-center gap-1.5 text-xs font-medium text-brand-dark hover:text-brand-dark/80"><i data-lucide="notebook-text" class="w-3.5 h-3.5"></i>Lesson</button>
+      <button class="tutor flex items-center gap-1.5 text-xs font-medium text-ink-soft hover:text-ink" title="Socratic tutor"><i data-lucide="messages-square" class="w-3.5 h-3.5"></i>Tutor</button>
       <button class="test flex items-center gap-1.5 text-xs font-medium ${status === 'mastered' ? 'text-ink-faint' : ''}" ${status !== 'mastered' ? `style="color:${meta.color}"` : ''}><i data-lucide="${status === 'mastered' ? 'rotate-ccw' : 'file-check-2'}" class="w-3.5 h-3.5"></i>${status === 'mastered' ? 'Retest' : 'Take test'}</button>
       <button class="details flex items-center gap-1 text-xs font-medium text-ink-faint hover:text-ink-soft ml-auto">Details<i data-lucide="chevron-right" class="w-3.5 h-3.5"></i></button>
     </div>
@@ -238,6 +243,7 @@ function topicCard(t, student, navigate, meta) {
   card.querySelector('.open').onclick = () => navigate('topic', { id: t.id });
   card.querySelector('.details').onclick = () => navigate('topic', { id: t.id });
   card.querySelector('.lesson').onclick = () => openLesson(t);
+  card.querySelector('.tutor').onclick = () => openTutor(t);
   card.querySelector('.test').onclick = () => openMasteryTest(t.subject, null, t);
   return card;
 }

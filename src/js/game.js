@@ -14,6 +14,9 @@ export const XP = {
   practiceCorrect: 3, // bonus for getting the retry right
   challenge: 20,    // completing a challenge
   challengeAce: 40, // acing a challenge (>=80%)
+  tutor: 15,        // Socratic tutor breakthrough
+  project: 60,      // finish a unit project
+  defense: 100,     // defend a unit by teaching it
 };
 
 // Badge catalog. `check(studentId)` returns true when earned.
@@ -28,6 +31,10 @@ export const BADGES = [
   { id: 'streak-30', icon: 'crown', color: '#a3486b', name: 'Unstoppable', desc: '30-day streak', check: s => store.activityStreak(s) >= 30 },
   { id: 'recall-50', icon: 'brain', color: '#7a5a9e', name: 'Memory Master', desc: 'Review 50 recall cards', check: s => recallReviews(s) >= 50 },
   { id: 'challenge-ace', icon: 'zap', color: '#c08a2e', name: 'Challenge Ace', desc: 'Ace a timed challenge', check: s => challengeAces(s) >= 1 },
+  { id: 'deep-thinker', icon: 'lightbulb', color: '#c08a2e', name: 'Deep Thinker', desc: 'Reach a breakthrough with the Socratic tutor', check: s => tutorBreakthroughs(s) >= 1 },
+  { id: 'first-project', icon: 'hammer', color: '#b0603a', name: 'Maker', desc: 'Finish a unit project', check: s => store.projectsFor(s, { status: 'complete' }).length >= 1 },
+  { id: 'first-defense', icon: 'presentation', color: '#7a5a9e', name: 'Teach the Class', desc: 'Defend a unit by teaching it', check: s => defendedUnits(s) >= 1 },
+  { id: 'five-defenses', icon: 'shield-check', color: '#a3486b', name: 'Master Teacher', desc: 'Defend 5 units', check: s => defendedUnits(s) >= 5 },
   { id: 'level-5', icon: 'star', color: '#3d6b93', name: 'Rising Star', desc: 'Reach level 5', check: s => store.gameState(s).level >= 5 },
   { id: 'level-10', icon: 'sparkles', color: '#a3486b', name: 'Superstar', desc: 'Reach level 10', check: s => store.gameState(s).level >= 10 },
 ];
@@ -46,6 +53,12 @@ function subjectPasses(studentId) {
 function recallReviews(studentId) {
   const r = store.get().recall[studentId] || {};
   return Object.values(r).reduce((n, c) => n + (c.reps || 0), 0);
+}
+function tutorBreakthroughs(studentId) {
+  return Object.values(store.get().tutor[studentId] || {}).filter(t => t.breakthrough).length;
+}
+function defendedUnits(studentId) {
+  return new Set(store.defensesFor(studentId).filter(d => d.passed).map(d => d.sectionId)).size;
 }
 function challengeAces(studentId) {
   return (store.challengesFor(studentId) || []).filter(c => c.total && (c.correct / c.total) >= 0.8).length;

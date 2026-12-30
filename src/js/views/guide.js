@@ -52,6 +52,12 @@ const FEATURES = [
     body: `After mastery, an optional <b>timed challenge</b> stretches your child for fun. Strong results prompt Homestead to suggest making that area harder — <b>you approve or decline</b>, always in control.`,
   },
   {
+    icon: 'presentation', color: '#7a5a9e',
+    title: 'Learn → Show → Prove',
+    tagline: 'Beyond mastery: real fluency',
+    body: `<b>Learn</b> with the Socratic tutor, which asks questions instead of giving answers. <b>Show</b> a unit with a hands-on project and photo evidence. <b>Prove</b> it with "Teach me": your child teaches the unit back while you ask from a question card and tap scores. Pass and the unit is <b>Defended</b>. Projects and defenses go straight into the portfolio report.`,
+  },
+  {
     icon: 'mic', color: '#b0413a',
     title: 'Records & voice analysis',
     tagline: 'Capture and understand',

@@ -67,7 +67,20 @@ export function portfolio(studentId) {
     .filter(t => t.passed)
     .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   const records = store.recordsFor(studentId);
+  // Learn → Show → Prove evidence: finished projects, and one passing defense
+  // per unit — the latest parent-led (oral) one if any, since that's stronger
+  // evidence than a solo AI-classmate session.
+  const projects = store.projectsFor(studentId, { status: 'complete' })
+    .sort((a, b) => (a.completedAt || 0) - (b.completedAt || 0));
+  const defendedBySection = new Map();
+  store.defensesFor(studentId).filter(x => x.passed).forEach(x => {
+    const cur = defendedBySection.get(x.sectionId); // list is newest-first
+    if (!cur || (cur.mode === 'classmate' && x.mode !== 'classmate')) defendedBySection.set(x.sectionId, x);
+  });
+  const defenses = [...defendedBySection.values()].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
   return {
+    projects,
+    defenses,
     student,
     age: store.studentAge(student),
     stats,

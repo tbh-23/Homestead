@@ -16,7 +16,7 @@ export function fmtDur(sec) {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-function pickMime() {
+export function pickMime() {
   const opts = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
   for (const t of opts) { if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t; }
   return '';
@@ -27,7 +27,7 @@ export function speechSupported() {
 }
 
 // Live transcription helper built on the browser's Web Speech API.
-function makeTranscriber(onUpdate) {
+export function makeTranscriber(onUpdate) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return null;
   const rec = new SR();
