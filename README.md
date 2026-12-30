@@ -4,7 +4,9 @@
 
 Homestead turns an open, connected curriculum of ~1,590 micro-topics into a clear
 learning path where every idea is genuinely mastered before the next begins — and
-the whole experience adapts to the child. It's built for a homeschooling parent
+the whole experience adapts to the child. Beyond passing tests, children can
+show real fluency: they work ideas out with a Socratic tutor, apply a unit in a
+hands-on project, and then teach it back. It's built for a homeschooling parent
 teaching one or more children.
 
 **Live at [homestead.puter.site](https://homestead.puter.site).**
@@ -217,12 +219,18 @@ commune membership and the opt-in daily cards — never any family's learning da
 - **Year-end report** — open **Data & reports** (sidebar on desktop, or the
   student switcher on mobile) and choose a student to generate a printable
   portfolio. It's built only from data already in your account; use your
-  browser's *Save as PDF* to keep a copy. Many US states require homeschoolers
-  to keep exactly this kind of portfolio plus an attendance record.
-- **Backup & restore** — from the same panel, **Export** downloads the entire
-  account as one JSON file, and **Restore** imports one (replacing the current
-  account). Everything lives in a single Puter KV record, so a backup is
-  complete and portable.
+  browser's *Save as PDF* to keep a copy. Besides mastery, attendance and tests,
+  it lists completed **projects** (with rubric scores, reflections and how much
+  evidence is on file) and **defended units** (each with its four rubric scores
+  and whether it was taught to a parent or the AI classmate). Many US states
+  require homeschoolers to keep exactly this kind of portfolio plus an
+  attendance record.
+- **Backup & restore** — from the same panel, **Export** downloads the account's
+  data as one JSON file, and **Restore** imports one (replacing the current
+  account). All learning data (students, progress, tests, records, projects,
+  defenses, tutor sessions, settings) lives in a single Puter KV record, so the
+  backup is portable. Media files (voice recordings, defense audio and project
+  photos/files) stay in the parent's Puter storage and aren't inside the JSON.
 - **Install it** — Homestead ships a web app manifest and a service worker, so
   it can be installed to a phone/desktop home screen. The app shell, the
   curriculum data, and fonts are cached (stale-while-revalidate); Puter auth and
@@ -232,10 +240,17 @@ commune membership and the opt-in daily cards — never any family's learning da
 
 - Static front end: HTML + CSS + vanilla JavaScript (ES modules), styled with
   Tailwind (CDN). Charts are hand-rolled inline SVG — no charting library.
-- Backend, auth, storage, and AI via [Puter.js](https://puter.com).
+- Backend, auth, storage, and AI via [Puter.js](https://puter.com): learning
+  data in Puter KV, recordings and project evidence in Puter FS, and AI through
+  `puter.ai.chat` (GPT-4o for tests, scoring and the Socratic tutor; GPT-4o mini
+  for lighter tasks).
+- Voice: the browser's Web Speech API powers live transcripts, tap-to-talk in
+  the tutor and Teach Sam, and read-aloud for early readers, with typing as the
+  fallback where it isn't supported.
 - Progressive Web App: [`src/manifest.webmanifest`](src/manifest.webmanifest) +
-  a cache-first-for-assets, network-first-for-data service worker
-  ([`src/sw.js`](src/sw.js)).
+  a service worker ([`src/sw.js`](src/sw.js)) that serves the app shell,
+  curriculum and fonts stale-while-revalidate and always sends Puter auth/data
+  requests to the network.
 - No build step. The site is served from the [`src/`](src) directory —
   `src/index.html` is the entry point.
 
@@ -250,8 +265,8 @@ cd src && python3 -m http.server 8000
 ```
 
 Then open the served URL. Sign in with a Puter account when prompted; each
-parent's students, progress, records, and recordings are stored privately in
-their own account.
+parent's students, progress, records, recordings, projects and defenses are
+stored privately in their own account.
 
 ## Deployment
 
